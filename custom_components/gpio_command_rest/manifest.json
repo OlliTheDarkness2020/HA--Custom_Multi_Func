@@ -1,0 +1,17 @@
+{
+  "domain": "gpio_command_rest",
+  "name": "GPIO, Command & REST",
+  "codeowners": [
+    "@OlliTheDarkness2020"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/OlliTheDarkness2020/HA--Custom_Multi_Func",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/OlliTheDarkness2020/HA--Custom_Multi_Func/issues",
+  "loggers": [
+    "custom_components.gpio_command_rest"
+  ],
+  "requirements": [],
+  "version": "0.7.3"
+}
