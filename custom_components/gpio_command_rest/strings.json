@@ -1,0 +1,243 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose integration type",
+        "description": "Create a GPIO, Command, or REST source. You can add entities after setup in the options.",
+        "data": {
+          "entry_type": "Integration type"
+        }
+      },
+      "connection": {
+        "title": "Configure source",
+        "description": "Configure the connection and polling settings. Debug mode blocks all actions and exposes raw data.",
+        "data": {
+          "name": "Name",
+          "scan_interval": "Scan interval (seconds)",
+          "timeout": "Timeout (seconds)",
+          "debug_mode": "Debug mode (block actions, show raw data)",
+          "entry_type": "Integration type",
+          "gpio_backend": "GPIO backend",
+          "gpio_chip": "GPIO chip path",
+          "gpio_host": "Remote pigpio host",
+          "gpio_port": "Remote pigpio port",
+          "url": "URL",
+          "verify_ssl": "Verify SSL certificate",
+          "auth_type": "Authentication type",
+          "username": "Username",
+          "password": "Password",
+          "bearer_token": "Bearer token",
+          "api_key_header": "API key header name",
+          "api_key_value": "API key value",
+          "headers": "Headers (JSON or Key: Value per line)",
+          "entity_platform": "Entity platform",
+          "entity_uid": "Entity"
+        },
+        "data_description": {
+          "debug_mode": "When enabled, all actions (switch/cover/button/command writes) are blocked. Read/query data is still shown as raw debug attributes.",
+          "scan_interval": "How often to poll/query the configured sources.",
+          "headers": "Example: Content-Type: application/json"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This source is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "GPIO, Command & REST options",
+        "menu_options": {
+          "edit_connection": "Edit connection / polling / debug",
+          "add_entity": "Add entity",
+          "edit_entity": "Edit entity",
+          "remove_entity": "Remove entity"
+        }
+      },
+      "edit_connection": {
+        "title": "Edit connection",
+        "description": "Debug mode blocks all actions (switch/cover/button/command writes) and shows raw data in attributes.",
+        "data": {
+          "name": "Name",
+          "scan_interval": "Scan interval (seconds)",
+          "timeout": "Timeout (seconds)",
+          "debug_mode": "Debug mode (block actions, show raw data)",
+          "entry_type": "Integration type",
+          "gpio_backend": "GPIO backend",
+          "gpio_chip": "GPIO chip path",
+          "gpio_host": "Remote pigpio host",
+          "gpio_port": "Remote pigpio port",
+          "url": "URL",
+          "verify_ssl": "Verify SSL certificate",
+          "auth_type": "Authentication type",
+          "username": "Username",
+          "password": "Password",
+          "bearer_token": "Bearer token",
+          "api_key_header": "API key header name",
+          "api_key_value": "API key value",
+          "headers": "Headers (JSON or Key: Value per line)",
+          "entity_platform": "Entity platform",
+          "entity_uid": "Entity"
+        },
+        "data_description": {
+          "debug_mode": "When enabled, all actions (switch/cover/button/command writes) are blocked. Read/query data is still shown as raw debug attributes.",
+          "scan_interval": "How often to poll/query the configured sources.",
+          "headers": "Example: Content-Type: application/json"
+        }
+      },
+      "add_entity": {
+        "title": "Add entity",
+        "data": {
+          "entity_platform": "Entity platform"
+        }
+      },
+      "add_entity_details": {
+        "title": "Add {platform} entity",
+        "data": {
+          "name": "Entity name",
+          "icon": "Icon",
+          "device_class": "Device class",
+          "value_template": "JSON path / value path",
+          "value_type": "Value type",
+          "unit_of_measurement": "Unit of measurement",
+          "invert": "Invert value",
+          "payload_on": "Payload/value for ON/OPEN",
+          "payload_off": "Payload/value for OFF/CLOSED",
+          "gpio_pin": "GPIO pin",
+          "gpio_direction": "Direction",
+          "gpio_pull": "Pull resistor",
+          "gpio_active_low": "Active low",
+          "gpio_initial": "Initial state ON",
+          "gpio_pulse_ms": "Pulse duration (ms, 0 = hold)",
+          "gpio_cover_open_pin": "Open pin",
+          "gpio_cover_close_pin": "Close pin",
+          "gpio_cover_stop_pin": "Stop pin (optional, 0 = none)",
+          "gpio_cover_pulse_ms": "Cover pulse duration (ms)",
+          "gpio_cover_active_low": "Active low",
+          "command": "Command",
+          "command_state": "State/read command",
+          "command_on": "Command ON",
+          "command_off": "Command OFF",
+          "command_payload": "Command payload (press)",
+          "command_open": "Command OPEN",
+          "command_close": "Command CLOSE",
+          "command_stop": "Command STOP",
+          "url": "URL",
+          "method": "HTTP method",
+          "headers": "Headers",
+          "body": "Body",
+          "state_url": "State URL",
+          "state_method": "State method",
+          "state_headers": "State headers",
+          "state_body": "State body",
+          "on_url": "ON URL",
+          "on_method": "ON method",
+          "on_body": "ON body",
+          "off_url": "OFF URL",
+          "off_method": "OFF method",
+          "off_body": "OFF body",
+          "command_url": "Command URL",
+          "command_method": "Command method",
+          "command_headers": "Command headers",
+          "command_body": "Command body",
+          "open_url": "Open URL",
+          "open_method": "Open method",
+          "open_body": "Open body",
+          "close_url": "Close URL",
+          "close_method": "Close method",
+          "close_body": "Close body",
+          "stop_url": "Stop URL",
+          "stop_method": "Stop method",
+          "stop_body": "Stop body"
+        },
+        "data_description": {
+          "value_template": "Simple dotted/bracket path, e.g. data.temperature or items[0].value. Leave empty for full response.",
+          "gpio_pulse_ms": "0 keeps the output level. >0 sends a pulse and returns to the inverse state.",
+          "command": "Executed directly without shell. Shell operators are blocked for safety."
+        }
+      },
+      "edit_entity": {
+        "title": "Select entity to edit",
+        "data": {
+          "entity_uid": "Entity"
+        }
+      },
+      "edit_entity_details": {
+        "title": "Edit entity: {entity_name}",
+        "data": {
+          "name": "Entity name",
+          "icon": "Icon",
+          "device_class": "Device class",
+          "value_template": "JSON path / value path",
+          "value_type": "Value type",
+          "unit_of_measurement": "Unit of measurement",
+          "invert": "Invert value",
+          "payload_on": "Payload/value for ON/OPEN",
+          "payload_off": "Payload/value for OFF/CLOSED",
+          "gpio_pin": "GPIO pin",
+          "gpio_direction": "Direction",
+          "gpio_pull": "Pull resistor",
+          "gpio_active_low": "Active low",
+          "gpio_initial": "Initial state ON",
+          "gpio_pulse_ms": "Pulse duration (ms, 0 = hold)",
+          "gpio_cover_open_pin": "Open pin",
+          "gpio_cover_close_pin": "Close pin",
+          "gpio_cover_stop_pin": "Stop pin (optional, 0 = none)",
+          "gpio_cover_pulse_ms": "Cover pulse duration (ms)",
+          "gpio_cover_active_low": "Active low",
+          "command": "Command",
+          "command_state": "State/read command",
+          "command_on": "Command ON",
+          "command_off": "Command OFF",
+          "command_payload": "Command payload (press)",
+          "command_open": "Command OPEN",
+          "command_close": "Command CLOSE",
+          "command_stop": "Command STOP",
+          "url": "URL",
+          "method": "HTTP method",
+          "headers": "Headers",
+          "body": "Body",
+          "state_url": "State URL",
+          "state_method": "State method",
+          "state_headers": "State headers",
+          "state_body": "State body",
+          "on_url": "ON URL",
+          "on_method": "ON method",
+          "on_body": "ON body",
+          "off_url": "OFF URL",
+          "off_method": "OFF method",
+          "off_body": "OFF body",
+          "command_url": "Command URL",
+          "command_method": "Command method",
+          "command_headers": "Command headers",
+          "command_body": "Command body",
+          "open_url": "Open URL",
+          "open_method": "Open method",
+          "open_body": "Open body",
+          "close_url": "Close URL",
+          "close_method": "Close method",
+          "close_body": "Close body",
+          "stop_url": "Stop URL",
+          "stop_method": "Stop method",
+          "stop_body": "Stop body"
+        },
+        "data_description": {
+          "value_template": "Simple dotted/bracket path, e.g. data.temperature or items[0].value. Leave empty for full response.",
+          "gpio_pulse_ms": "0 keeps the output level. >0 sends a pulse and returns to the inverse state.",
+          "command": "Executed directly without shell. Shell operators are blocked for safety."
+        }
+      },
+      "remove_entity": {
+        "title": "Remove entity",
+        "data": {
+          "entity_uid": "Entity"
+        }
+      }
+    },
+    "abort": {
+      "no_entities": "No entities configured yet.",
+      "entity_not_found": "The selected entity was not found."
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Integrationstyp auswählen",
+        "description": "Erstelle eine GPIO-, Command- oder REST-Quelle. Entitäten kannst du nach dem Setup in den Optionen hinzufügen.",
+        "data": {
+          "entry_type": "Integrationstyp"
+        }
+      },
+      "connection": {
+        "title": "Quelle konfigurieren",
+        "description": "Konfiguriere Verbindung und Abfrage-Einstellungen. Der Debug-Modus blockiert alle Aktionen und zeigt Rohdaten an.",
+        "data": {
+          "name": "Name",
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "timeout": "Timeout (Sekunden)",
+          "debug_mode": "Debug-Modus (Aktionen blockieren, Rohdaten anzeigen)",
+          "entry_type": "Integrationstyp",
+          "gpio_backend": "GPIO-Backend",
+          "gpio_chip": "GPIO-Chip-Pfad",
+          "gpio_host": "Remote-pigpio Host",
+          "gpio_port": "Remote-pigpio Port",
+          "url": "URL",
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "auth_type": "Authentifizierung",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "bearer_token": "Bearer-Token",
+          "api_key_header": "API-Key Header-Name",
+          "api_key_value": "API-Key Wert",
+          "headers": "Header (JSON oder Schlüssel: Wert pro Zeile)",
+          "entity_platform": "Entitäts-Plattform",
+          "entity_uid": "Entität"
+        },
+        "data_description": {
+          "debug_mode": "Wenn aktiviert, werden alle Aktionen (Schalten/Cover/Button/Command-Schreiben) blockiert. Lese-/Abfragedaten werden weiterhin als Rohdaten-Attribute angezeigt.",
+          "scan_interval": "Wie oft die konfigurierten Quellen abgefragt werden.",
+          "headers": "Beispiel: Content-Type: application/json"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Diese Quelle ist bereits konfiguriert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "GPIO, Command & REST Optionen",
+        "menu_options": {
+          "edit_connection": "Verbindung / Abfrage / Debug bearbeiten",
+          "add_entity": "Entität hinzufügen",
+          "edit_entity": "Entität bearbeiten",
+          "remove_entity": "Entität entfernen"
+        }
+      },
+      "edit_connection": {
+        "title": "Verbindung bearbeiten",
+        "description": "Der Debug-Modus blockiert alle Aktionen (Schalter/Cover/Button/Command-Schreibvorgänge) und zeigt Rohdaten als Attribute.",
+        "data": {
+          "name": "Name",
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "timeout": "Timeout (Sekunden)",
+          "debug_mode": "Debug-Modus (Aktionen blockieren, Rohdaten anzeigen)",
+          "entry_type": "Integrationstyp",
+          "gpio_backend": "GPIO-Backend",
+          "gpio_chip": "GPIO-Chip-Pfad",
+          "gpio_host": "Remote-pigpio Host",
+          "gpio_port": "Remote-pigpio Port",
+          "url": "URL",
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "auth_type": "Authentifizierung",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "bearer_token": "Bearer-Token",
+          "api_key_header": "API-Key Header-Name",
+          "api_key_value": "API-Key Wert",
+          "headers": "Header (JSON oder Schlüssel: Wert pro Zeile)",
+          "entity_platform": "Entitäts-Plattform",
+          "entity_uid": "Entität"
+        },
+        "data_description": {
+          "debug_mode": "Wenn aktiviert, werden alle Aktionen (Schalten/Cover/Button/Command-Schreiben) blockiert. Lese-/Abfragedaten werden weiterhin als Rohdaten-Attribute angezeigt.",
+          "scan_interval": "Wie oft die konfigurierten Quellen abgefragt werden.",
+          "headers": "Beispiel: Content-Type: application/json"
+        }
+      },
+      "add_entity": {
+        "title": "Entität hinzufügen",
+        "data": {
+          "entity_platform": "Entitäts-Plattform"
+        }
+      },
+      "add_entity_details": {
+        "title": "{platform}-Entität hinzufügen",
+        "data": {
+          "name": "Entitätsname",
+          "icon": "Icon",
+          "device_class": "Geräteklasse",
+          "value_template": "JSON-Pfad / Wertpfad",
+          "value_type": "Werttyp",
+          "unit_of_measurement": "Maßeinheit",
+          "invert": "Wert invertieren",
+          "payload_on": "Payload/Wert für AN/OFFEN",
+          "payload_off": "Payload/Wert für AUS/GESCHLOSSEN",
+          "gpio_pin": "GPIO-Pin",
+          "gpio_direction": "Richtung",
+          "gpio_pull": "Pull-Widerstand",
+          "gpio_active_low": "Active Low",
+          "gpio_initial": "Initialzustand AN",
+          "gpio_pulse_ms": "Impulsdauer (ms, 0 = halten)",
+          "gpio_cover_open_pin": "Pin Öffnen",
+          "gpio_cover_close_pin": "Pin Schließen",
+          "gpio_cover_stop_pin": "Pin Stopp (optional, 0 = keiner)",
+          "gpio_cover_pulse_ms": "Cover-Impulsdauer (ms)",
+          "gpio_cover_active_low": "Active Low",
+          "command": "Befehl",
+          "command_state": "Status-/Lese-Befehl",
+          "command_on": "Befehl AN",
+          "command_off": "Befehl AUS",
+          "command_payload": "Befehl/Payload (Drücken)",
+          "command_open": "Befehl ÖFFNEN",
+          "command_close": "Befehl SCHLIESSEN",
+          "command_stop": "Befehl STOPP",
+          "url": "URL",
+          "method": "HTTP-Methode",
+          "headers": "Header",
+          "body": "Body",
+          "state_url": "Status-URL",
+          "state_method": "Status-Methode",
+          "state_headers": "Status-Header",
+          "state_body": "Status-Body",
+          "on_url": "AN-URL",
+          "on_method": "AN-Methode",
+          "on_body": "AN-Body",
+          "off_url": "AUS-URL",
+          "off_method": "AUS-Methode",
+          "off_body": "AUS-Body",
+          "command_url": "Befehls-URL",
+          "command_method": "Befehls-Methode",
+          "command_headers": "Befehls-Header",
+          "command_body": "Befehls-Body",
+          "open_url": "Öffnen-URL",
+          "open_method": "Öffnen-Methode",
+          "open_body": "Öffnen-Body",
+          "close_url": "Schließen-URL",
+          "close_method": "Schließen-Methode",
+          "close_body": "Schließen-Body",
+          "stop_url": "Stopp-URL",
+          "stop_method": "Stopp-Methode",
+          "stop_body": "Stopp-Body"
+        },
+        "data_description": {
+          "value_template": "Einfacher Punkt-/Klammerpfad, z.B. data.temperature oder items[0].value. Leer lassen für die komplette Antwort.",
+          "gpio_pulse_ms": "0 hält den Ausgangspegel. >0 sendet einen Impuls und kehrt in den inversen Zustand zurück.",
+          "command": "Wird direkt ohne Shell ausgeführt. Shell-Operatoren sind aus Sicherheitsgründen blockiert."
+        }
+      },
+      "edit_entity": {
+        "title": "Entität zum Bearbeiten auswählen",
+        "data": {
+          "entity_uid": "Entität"
+        }
+      },
+      "edit_entity_details": {
+        "title": "Entität bearbeiten: {entity_name}",
+        "data": {
+          "name": "Entitätsname",
+          "icon": "Icon",
+          "device_class": "Geräteklasse",
+          "value_template": "JSON-Pfad / Wertpfad",
+          "value_type": "Werttyp",
+          "unit_of_measurement": "Maßeinheit",
+          "invert": "Wert invertieren",
+          "payload_on": "Payload/Wert für AN/OFFEN",
+          "payload_off": "Payload/Wert für AUS/GESCHLOSSEN",
+          "gpio_pin": "GPIO-Pin",
+          "gpio_direction": "Richtung",
+          "gpio_pull": "Pull-Widerstand",
+          "gpio_active_low": "Active Low",
+          "gpio_initial": "Initialzustand AN",
+          "gpio_pulse_ms": "Impulsdauer (ms, 0 = halten)",
+          "gpio_cover_open_pin": "Pin Öffnen",
+          "gpio_cover_close_pin": "Pin Schließen",
+          "gpio_cover_stop_pin": "Pin Stopp (optional, 0 = keiner)",
+          "gpio_cover_pulse_ms": "Cover-Impulsdauer (ms)",
+          "gpio_cover_active_low": "Active Low",
+          "command": "Befehl",
+          "command_state": "Status-/Lese-Befehl",
+          "command_on": "Befehl AN",
+          "command_off": "Befehl AUS",
+          "command_payload": "Befehl/Payload (Drücken)",
+          "command_open": "Befehl ÖFFNEN",
+          "command_close": "Befehl SCHLIESSEN",
+          "command_stop": "Befehl STOPP",
+          "url": "URL",
+          "method": "HTTP-Methode",
+          "headers": "Header",
+          "body": "Body",
+          "state_url": "Status-URL",
+          "state_method": "Status-Methode",
+          "state_headers": "Status-Header",
+          "state_body": "Status-Body",
+          "on_url": "AN-URL",
+          "on_method": "AN-Methode",
+          "on_body": "AN-Body",
+          "off_url": "AUS-URL",
+          "off_method": "AUS-Methode",
+          "off_body": "AUS-Body",
+          "command_url": "Befehls-URL",
+          "command_method": "Befehls-Methode",
+          "command_headers": "Befehls-Header",
+          "command_body": "Befehls-Body",
+          "open_url": "Öffnen-URL",
+          "open_method": "Öffnen-Methode",
+          "open_body": "Öffnen-Body",
+          "close_url": "Schließen-URL",
+          "close_method": "Schließen-Methode",
+          "close_body": "Schließen-Body",
+          "stop_url": "Stopp-URL",
+          "stop_method": "Stopp-Methode",
+          "stop_body": "Stopp-Body"
+        },
+        "data_description": {
+          "value_template": "Einfacher Punkt-/Klammerpfad, z.B. data.temperature oder items[0].value. Leer lassen für die komplette Antwort.",
+          "gpio_pulse_ms": "0 hält den Ausgangspegel. >0 sendet einen Impuls und kehrt in den inversen Zustand zurück.",
+          "command": "Wird direkt ohne Shell ausgeführt. Shell-Operatoren sind aus Sicherheitsgründen blockiert."
+        }
+      },
+      "remove_entity": {
+        "title": "Entität entfernen",
+        "data": {
+          "entity_uid": "Entität"
+        }
+      }
+    },
+    "abort": {
+      "no_entities": "Noch keine Entitäten konfiguriert.",
+      "entity_not_found": "Die ausgewählte Entität wurde nicht gefunden."
+    }
+  }
+}
