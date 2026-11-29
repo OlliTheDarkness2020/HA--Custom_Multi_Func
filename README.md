@@ -1,130 +1,331 @@
-# GPIO, Command & REST – Home Assistant Custom Integration
+# GPIO, Command & REST
 
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="72" align="right" alt="">
 
-Custom Integration für Home Assistant zur Anbindung von **GPIO**, **Command-Line** und **REST**-Quellen – komplett über die GUI konfigurierbar.
+**Pins, Shell-Kommandos und REST-APIs als ganz normale Home-Assistant-Entitäten –
+eingerichtet komplett über die Oberfläche, ohne YAML.**
 
-Custom Home Assistant integration for **GPIO**, **Command-Line**, and **REST** sources – fully configurable through the UI.
+<p>
+  <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-2024.6%2B-41BDF5?logo=homeassistant&logoColor=white">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.7.3-blue">
+  <img alt="HACS" src="https://img.shields.io/badge/HACS-Custom-FF8C00">
+  <img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-MIT-green">
+</p>
 
-## Funktionen / Features
+Eine Integration, drei Quellen: lokale GPIO-Pins, lokale Befehle und HTTP-APIs.
+Jede Quelle wird ein Gerät, jede Funktion darin eine Entität – Sensor, Binary Sensor,
+Switch, Cover oder Button. Abfrageintervall, Fehlerbehandlung und Debug-Modus sind
+pro Quelle einstellbar.
 
-- **GUI-Konfiguration / UI config flow**: Einrichtung und Verwaltung über Einstellungen → Geräte & Dienste.
-- **Drei Quelltypen / Three source types**: `GPIO`, `Command`, `REST`.
-- **Entitäten / Entities**: `sensor`, `binary_sensor`, `switch`, `cover`, `button` (je nach Quelltyp sinnvoll verfügbar).
-- **Debug-Modus / Debug mode**: Zeigt Rohdaten als Attribute an und **blockiert alle Aktionen** (Schalten, Cover-Befehle, Buttons, Schreibbefehle).
-- **Abfrageintervall / Scan interval**: Pro Quelle konfigurierbar.
-- **JSON-Auswertung / JSON extraction**: Einfacher Pfad wie `data.temperature`, `items[0].value` oder `$.data.value`.
-- **REST-Auth**: Keine, Basic Auth, Bearer Token, API-Key Header.
-- **Sichere Commands / Safe commands**: Keine Shell-Ausführung; Shell-Operatoren werden blockiert.
+---
+
+## Inhalt
+
+- [Installation](#installation)
+- [Schnellstart](#schnellstart)
+- [Die drei Quelltypen](#die-drei-quelltypen)
+- [Entitäten](#entitäten)
+- [Werte auswerten](#werte-auswerten)
+- [Aktionen](#aktionen)
+- [Beispiele](#beispiele)
+- [Debug-Modus](#debug-modus)
+- [Sicherheit](#sicherheit)
+- [Fehlerbehebung](#fehlerbehebung)
+- [Grenzen](#grenzen)
+- [Entwicklung](#entwicklung)
+- [English quick start](#english-quick-start)
+
+---
 
 ## Installation
 
-1. Kopiere den Ordner `custom_components/gpio_command_rest` in dein Home-Assistant-Konfigurationsverzeichnis:
-   ```
-   <config>/custom_components/gpio_command_rest/
-   ```
+**Über HACS** (empfohlen)
+
+1. HACS öffnen → Menü **⋮** → **Benutzerdefinierte Repositories**.
+2. Diese URL einfügen, Kategorie **Integration** wählen und **Hinzufügen**:
+   `https://github.com/OlliTheDarkness2020/HA--Custom_Multi_Func`
+3. Nach **GPIO, Command & REST** suchen und **Herunterladen**.
+4. Home Assistant neu starten.
+
+**Manuell**
+
+1. Ordner `custom_components/gpio_command_rest` nach `<config>/custom_components/` kopieren.
 2. Home Assistant neu starten.
-3. Gehe zu **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **GPIO, Command & REST**.
 
-### HACS (optional)
+> [!NOTE]
+> Benötigt Home Assistant **2024.6** oder neuer. Die Integration erscheint unter
+> **Einstellungen → Geräte & Dienste → Integration hinzufügen**.
 
-Das Repository kann als benutzerdefiniertes Repository in HACS eingebunden werden, sofern die Struktur im Repository-Root liegt.
+---
 
-## Konfiguration über GUI / GUI Configuration
+## Schnellstart
 
-### 1. Quelle anlegen
-Beim Hinzufügen wählst du den Typ:
+1. **Quelle anlegen:** Einstellungen → Geräte & Dienste → Integration hinzufügen →
+   **GPIO, Command & REST**. Typ wählen (`GPIO`, `Command` oder `REST`) und die
+   Verbindung konfigurieren.
+2. **Entität hinzufügen:** Die Integration öffnen → **Konfigurieren** →
+   **Entität hinzufügen** → Plattform wählen.
+3. **Felder ausfüllen** – Name, Wertepfad, Befehle bzw. URLs. Die Tabellen unten
+   zeigen, was je Plattform gebraucht wird.
+4. **Speichern.** Die Entität erscheint sofort; Änderungen an den Optionen laden den
+   Eintrag automatisch neu.
 
-| Typ | Beschreibung |
+**Aufbau:** Ein Eintrag steht für eine Quelle (ein Gerät). Alle Entitäten hängen an
+diesem Gerät und werden gemeinsam abgefragt – jede Entität mit ihrem eigenen Pfad,
+ihren eigenen Befehlen und Aktionen.
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Abfrageintervall | 30 s (5–86 400) | Wie oft Werte gelesen werden |
+| Timeout | 10 s (max. 60) | Abbruch für HTTP-Anfragen und Befehle |
+| Debug-Modus | aus | Blockiert Aktionen, zeigt Rohdaten |
+
+---
+
+## Die drei Quelltypen
+
+### GPIO (gpiod)
+
+Liest und schaltet Pins direkt auf dem Host – über **libgpiod** (empfohlen) oder
+optional über einen entfernten **pigpio**-Dienst.
+
+| Feld | Bedeutung |
 |---|---|
-| **GPIO** | Lokale GPIO-Pins (modern über `gpiod`) oder optional Remote-Pigpio. |
-| **Command** | Lokale Befehle/Skripte als Abfrage oder Aktion. |
-| **REST** | HTTP-Abfragen und HTTP-Aktionen mit optionaler Authentifizierung. |
+| Backend | `Lokal (gpiod)` oder `Remote (pigpio)` |
+| Chip | Pfad zum Chip, Standard `/dev/gpiochip0` |
+| pigpio Host/Port | Nur beim Remote-Backend, Standard `localhost:8888` |
+| Pin | Leitungsnummer; auf dem Raspberry Pi entspricht sie der BCM-Nummer |
+| Richtung | `in` (lesen) oder `out` (schalten) |
+| Pull | `none`, `up` oder `down` (nur Eingänge) |
+| Active Low | Logik invertieren (z. B. Relaisplatinen) |
+| Impulsdauer | `0` = Pegel halten, `> 0` = Impuls in ms und zurück |
 
-### 2. Entitäten hinzufügen
-Nach dem Anlegen der Quelle: **Integration öffnen → Konfigurieren → Entität hinzufügen**.
+> [!IMPORTANT]
+> Der Home-Assistant-Prozess braucht Zugriff auf `/dev/gpiochip*` (Benutzer in der
+> Gruppe `gpio`) und das Python-Paket `gpiod` mit passender Systembibliothek.
+> Im Container muss der Chip mit `--device /dev/gpiochip0` durchgereicht werden.
 
-Pro Entität kannst du je nach Typ einstellen:
-- Name, Icon, Device Class
-- JSON-Pfad / Value-Template
-- Werttyp (String, Zahl, Boolean, JSON)
-- Payloads für ON/OFF bzw. OPEN/CLOSED
-- Invertierung
-- Plattformspezifische GPIO/Command/REST-Felder
+Verfügbare Entitäten: **Binary Sensor** (Eingang lesen), **Switch** (Ausgang
+schalten, optional mit Impuls), **Cover** (Öffnen/Schließen/Stopp über Pins).
+
+### Command
+
+Führt lokale Programme und Skripte aus – **direkt, ohne Shell**.
+
+| Feld | Plattform | Bedeutung |
+|---|---|---|
+| `command` / `command_state` | Sensor, Binary Sensor, Switch, Cover | Abfrage des Zustands |
+| `command_on` / `command_off` | Switch | Schalten |
+| `command_payload` | Button | Aktion beim Drücken |
+| `command_open` / `command_close` / `command_stop` | Cover | Fahrbefehle |
+
+> [!WARNING]
+> Aus Sicherheitsgründen sind Shell-Zeichen (``; & | > < ` $ ( ) { }``), Zeilenumbrüche
+> und Shell-Programme (`sh`, `bash`, `cmd`, `powershell`, …) gesperrt. Befehle laufen
+> als direkter Prozessaufruf; mehrere Schritte gehören in ein Skript. Weil `$`
+> blockiert ist, immer **absolute Pfade** verwenden.
+
+### REST
+
+Holt Werte per HTTP und löst Aktionen per HTTP aus – mit optionaler Authentifizierung.
+
+| Feld | Bedeutung |
+|---|---|
+| URL / Methode | Standard-URL der Quelle; Status nutzt `GET`, Aktionen `POST` |
+| State-URL / -Methode / -Body / -Header | Eigene Abfrage pro Entität (überschreibt die Quelle) |
+| ON-/OFF-/Open-/Close-/Stop-URL | Aktionen je Entität, jeweils mit Methode und Body |
+| Authentifizierung | `Keine`, `Basic`, `Bearer` oder `API-Key`-Header |
+| Header | Als JSON oder `Key: Value` pro Zeile |
+| Body | JSON oder Text; JSON wird automatisch erkannt |
+| SSL prüfen | Zertifikatsprüfung, standardmäßig aktiv |
+
+Header werden zusammengeführt: Authentifizierung → Quelle → Entität. Ein Body, der
+sich als JSON lesen lässt, wird als JSON gesendet – sonst als Text.
+
+---
+
+## Entitäten
+
+| Plattform | GPIO | Command | REST | Wichtige Felder |
+|---|:---:|:---:|:---:|---|
+| Sensor | – | ✅ | ✅ | Wertepfad, Werttyp, Einheit, Device Class |
+| Binary Sensor | ✅ | ✅ | ✅ | Wertepfad, Payload für AN/AUS, Invertieren |
+| Switch | ✅ | ✅ | ✅ | Schaltbefehle bzw. -URLs, Statusquelle |
+| Cover | ✅ | ✅ | ✅ | Öffnen/Schließen/Stopp, Impulsdauer |
+| Button | – | ✅ | ✅ | Payload bzw. URL |
+
+Gemeinsame Felder jeder Entität: **Name**, **Icon**, **Device Class**. Sensoren
+zusätzlich **Einheit** und **Wertepfad**; Binary Sensors und Switches zusätzlich
+**Payload ON/OFF** und **Invertieren**.
+
+Ein **Switch** gilt als `assumed_state`, wenn keine Statusquelle konfiguriert ist
+(nur `command_on`/`command_off` bzw. nur Aktions-URLs). Ein **GPIO-Cover** hat ohne
+separate Statusquelle erwartungsgemäß den Zustand `unknown` – es ist ein Relais.
+
+---
+
+## Werte auswerten
+
+Der Wertepfad holt einen einzelnen Wert aus der Antwort. Leer lassen = komplette
+Antwort. Punkte und Indizes sind erlaubt, ein führendes `$.` wird ignoriert.
+
+| Pfad | Antwort (Auszug) | Ergebnis |
+|---|---|---|
+| *(leer)* | `21.5` | `21.5` |
+| `temperature` | `{"temperature": 21.5}` | `21.5` |
+| `data.attributes.value` | `{"data": {"attributes": {"value": true}}}` | `true` |
+| `items[0].state` | `{"items": [{"state": "on"}]}` | `"on"` |
+| `$.data.value` | `{"data": {"value": 7}}` | `7` |
+
+**Werttyp** (Sensor): `string`, `number`, `boolean` oder `json`. Bei `boolean`
+werden zuerst die konfigurierten Payloads verglichen, danach `true/false`, `1/0`,
+`on/off`, `open/closed`, `high/low`, `yes/no`, `up/down`.
+
+---
+
+## Aktionen
+
+- **REST-Fallbacks:** Fehlt eine Aktions-URL, greift die Command-URL und danach die
+  Quell-URL. Fehlt die Methode, wird `POST` verwendet.
+- **Antworten** werden nur ausgewertet, nie ausgeführt.
+- **Debug-Modus** blockiert jede Aktion mit einer klaren Fehlermeldung.
+
+---
+
+## Beispiele
+
+### REST-Sensor: Temperatur aus JSON
+
+| Feld | Wert |
+|---|---|
+| URL | `http://192.168.178.50/api/status` |
+| Wertepfad | `data.temperature` |
+| Werttyp | `number` |
+| Einheit | `°C` |
+| Device Class | `temperature` |
+
+Antwort: `{"data": {"temperature": 21.5}}` → Sensor zeigt `21.5 °C`.
+
+### Command-Switch: Relais schalten
+
+| Feld | Wert |
+|---|---|
+| Statusbefehl | `cat /etc/relay/state` (Ausgabe `1` oder `0`) |
+| Command ON | `/usr/local/bin/relay on` |
+| Command OFF | `/usr/local/bin/relay off` |
+| Payload ON | `1` |
+
+### GPIO: Schalter mit Impuls und Cover
+
+| Entität | Einstellung |
+|---|---|
+| Switch | Pin `17`, Richtung `out`, Impulsdauer `200` ms |
+| Cover | Öffnen `22`, Schließen `23`, Stopp `27`, Impulsdauer `500` ms |
+
+---
 
 ## Debug-Modus
 
-Der Debug-Modus ist pro Quelle aktivierbar.
+Pro Quelle einschaltbar – ideal beim Einrichten.
 
-- **Aktionen blockiert**: `turn_on`, `turn_off`, `press`, `open`, `close`, `stop` werden abgewiesen.
-- **Rohdaten sichtbar**: Antwort/Stdout/Stderr/Statuscode/Fehler werden als Entity-Attribute angezeigt.
-- **Sinnvoll zum Testen**: Erst Pfade, Payloads und Befehle prüfen, dann Debug-Modus deaktivieren.
+- **Alle Aktionen blockiert:** Schalten, Öffnen, Schließen, Stopp und Buttons.
+- **Rohdaten als Attribute:** `raw_response`, `raw_stdout`, `raw_stderr`,
+  `status_code`, `exit_code`, `response_headers`, `last_error`.
+- **Ablauf:** Pfade, Payloads und Befehle prüfen → Debug-Modus ausschalten → fertig.
+- Sensible Werte in Headern und Antworten werden vor der Anzeige maskiert.
 
-## GPIO
+---
 
-### Lokales GPIO (empfohlen)
-- Backend: **Local gpiod** (`/dev/gpiochip*`)
-- Modernes Interface über libgpiod / Python-`gpiod`.
-- Getestetes Ziel: Raspberry Pi / Home Assistant Supervised (abhängig von Systemzugriff auf GPIO-Chip).
+## Sicherheit
 
-> Hinweis: Das Python-Paket `gpiod` und passende Systembibliotheken müssen auf dem Host verfügbar sein. Je nach Setup kann eine manuelle Installation von `libgpiod`/Python-Bindings nötig sein.
+- Befehle laufen **ohne Shell**; Shell-Operatoren und Shell-Programme sind gesperrt.
+- Debug-Modus verhindert versehentliche Schaltbefehle beim Testen.
+- Zugangsdaten werden in der Oberfläche als Passwortfelder behandelt.
+- Antworten externer Systeme werden nur als Daten ausgewertet.
+- Details, Befunde und Härtung: [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md).
 
-### Optional: Remote Pigpio
-- Backend: **Remote pigpio**
-- Benötigt einen erreichbaren `pigpiod` und das Python-Paket `pigpio`.
-- Als optionale/kompatible Alternative gedacht.
+> [!CAUTION]
+> Command- und REST-Quellen laufen mit den Rechten von Home Assistant. Wer die
+> Konfiguration ändern darf, kann damit auch Befehle ausführen.
 
-### GPIO-Entitäten
-- **Binary Sensor**: liest Eingangspin.
-- **Switch**: schaltet Ausgangspin, optional Impulsdauer.
-- **Cover**: Open/Close/Stop als Pins, optional Impulsdauer.
+---
 
-## Command
+## Fehlerbehebung
 
-- Befehle werden **direkt** ausgeführt (kein Shell-Modus).
-- Aus Sicherheitsgründen blockiert: Shell-Operatoren wie `;`, `|`, `&`, `>`, `<`, Backticks, `$`, Klammern etc.
-- Keine Shell-Wrapper wie `bash`, `sh`, `cmd`, `powershell`.
+| Problem | Ursache / Lösung |
+|---|---|
+| Entität bleibt `unbekannt` | Kein Wertepfad bzw. keine Statusquelle gesetzt – Pfad prüfen, Debug-Modus einschalten |
+| `Failed to open GPIO chip` | Chip-Pfad falsch oder fehlende Rechte; Benutzer in Gruppe `gpio`, Container mit `--device` |
+| `No module named gpiod` | `gpiod`/`libgpiod` im Home-Assistant-Umfeld installieren |
+| Befehl wird abgelehnt | Shell-Zeichen oder Shell-Programm enthalten – direkten Befehl mit absolutem Pfad verwenden |
+| `HTTP 401` / `403` | Authentifizierung prüfen (Basic/Bearer/API-Key) |
+| `HTTP 404` | URL prüfen; Status-URL überschreibt die Quell-URL |
+| `Request timed out` | Timeout erhöhen, Erreichbarkeit des Ziels prüfen |
+| SSL-Fehler | Zertifikat erneuern oder „SSL prüfen“ bewusst deaktivieren |
+| Cover zeigt `unknown` | Bei GPIO ohne Statusquelle normal |
 
-Beispiele:
-- Sensor/Binary Sensor: `command` oder `command_state`
-- Switch: `command_state`, `command_on`, `command_off`
-- Button: `command_payload`
-- Cover: `command_open`, `command_close`, `command_stop`, optional `command_state`
+---
 
-## REST
+## Grenzen
 
-- Unterstützt GET/POST/PUT/PATCH/DELETE.
-- Authentifizierung: None / Basic / Bearer / API-Key Header.
-- Separate State- und Action-URLs möglich.
-- Header als JSON oder `Key: Value` pro Zeile.
-- Body kann JSON oder Text sein; `{{value}}` kann in Action-Bodies/Commands als Platzhalter verwendet werden.
+- GPIO-Cover sind ohne separaten Statussensor zustandslos (Relaisbetrieb).
+- GPIO hängt von Host, Rechten und installierten Bibliotheken ab.
+- Ein Abfrageintervall gilt für die ganze Quelle, nicht pro Entität.
+- Die Options-Oberfläche bleibt bewusst schlank: Entitäten werden pro Quelle verwaltet.
 
-Beispiele für State-Pfade:
-- `temperature`
-- `data.attributes.value`
-- `items[0].state`
+---
 
-## Sicherheit / Safety
-
-- Debug-Modus blockiert **alle** Aktionen.
-- Command-Ausführung ohne Shell.
-- REST-Credentials werden in der UI als Passwortfelder behandelt.
-- Externe Antworten werden als Daten behandelt; keine Ausführung aus Response-Inhalten.
-
-## Bekannte Grenzen / Known limitations
-
-- GPIO-Cover haben ohne separaten Statussensor standardmäßig unbekannten Zustand.
-- Die GPIO-Verfügbarkeit hängt vom Host, Berechtigungen und installierten gpiod/pigpio-Bibliotheken ab.
-- Die Options-UI ist bewusst einfach gehalten (Entitäten pro Quelle verwaltbar).
-
-## Entwicklung / Development
-
-Syntaxcheck:
+## Entwicklung
 
 ```bash
 python -m py_compile custom_components/gpio_command_rest/*.py
 ```
 
-## Lizenz / License
+Jeder Push läuft durch **hassfest** (GitHub Actions). Die Integration nutzt den
+Config- und Options-Flow, einen `DataUpdateCoordinator` und `runtime_data`.
 
-Siehe Repository-Lizenz, falls vorhanden.
+```text
+custom_components/gpio_command_rest/
+├── __init__.py          Setup, Coordinator, Plattformen
+├── config_flow.py        Einrichtung und Optionen
+├── coordinator.py        Polling und Aktionen
+├── gpio_backend.py       gpiod / pigpio
+├── helpers.py            Befehle, JSON-Pfade, Header
+├── util.py               Werte, Redaction
+└── sensor.py · binary_sensor.py · switch.py · cover.py · button.py
+```
+
+---
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
+
+<details>
+<summary><strong>English quick start</strong></summary>
+
+One integration, three sources: **GPIO**, **Command**, **REST** – fully configured in
+the UI, no YAML.
+
+**Install:** HACS → ⋮ → Custom repositories → add this repository as *Integration* →
+download → restart. Manual: copy `custom_components/gpio_command_rest` into
+`<config>/custom_components/` and restart. Requires Home Assistant 2024.6+.
+
+**Use:** Add the integration, pick a source type, then open it → **Configure** →
+**Add entity**. Each entity has its own value path, commands or URLs.
+
+| Platform | GPIO | Command | REST |
+|---|:---:|:---:|:---:|
+| Sensor | – | ✅ | ✅ |
+| Binary Sensor | ✅ | ✅ | ✅ |
+| Switch | ✅ | ✅ | ✅ |
+| Cover | ✅ | ✅ | ✅ |
+| Button | – | ✅ | ✅ |
+
+**Commands** run directly without a shell; shell operators and shells are blocked.
+**REST** supports Basic, Bearer and API-key auth. **Debug mode** blocks all actions and
+exposes raw responses for setup. Security notes: [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+
+MIT licensed.
+
+</details>
