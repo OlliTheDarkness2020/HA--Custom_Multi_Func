@@ -98,6 +98,11 @@ ihren eigenen Befehlen und Aktionen.
 Liest und schaltet Pins direkt auf dem Host – über **libgpiod** (empfohlen) oder
 optional über einen entfernten **pigpio**-Dienst.
 
+| Backend | Voraussetzungen |
+|---|---|
+| Lokal (`gpiod`) | Paket `gpiod` (wird automatisch installiert), Zugriff auf `/dev/gpiochip*` (Gruppe `gpio`), im Container `--device /dev/gpiochip0` |
+| Remote (`pigpio`) | Paket `pigpio` (wird automatisch installiert), erreichbarer `pigpiod` auf dem Zielhost (Standardport `8888`, unverschlüsselt) |
+
 | Feld | Bedeutung |
 |---|---|
 | Backend | `Lokal (gpiod)` oder `Remote (pigpio)` |
@@ -110,9 +115,12 @@ optional über einen entfernten **pigpio**-Dienst.
 | Impulsdauer | `0` = Pegel halten, `> 0` = Impuls in ms und zurück |
 
 > [!IMPORTANT]
-> Der Home-Assistant-Prozess braucht Zugriff auf `/dev/gpiochip*` (Benutzer in der
-> Gruppe `gpio`) und das Python-Paket `gpiod` mit passender Systembibliothek.
-> Im Container muss der Chip mit `--device /dev/gpiochip0` durchgereicht werden.
+> Die Python-Pakete `gpiod` und `pigpio` werden von Home Assistant automatisch
+> installiert. Zusätzlich braucht der Prozess Zugriff auf `/dev/gpiochip*`
+> (Benutzer in der Gruppe `gpio`); im Container muss der Chip mit
+> `--device /dev/gpiochip0` durchgereicht werden. Auf 32-Bit-ARM (armv7) stehen
+> keine `gpiod`-Wheels bereit – dort lässt sich die Integration derzeit nicht
+> installieren.
 
 Verfügbare Entitäten: **Binary Sensor** (Eingang lesen), **Switch** (Ausgang
 schalten, optional mit Impuls), **Cover** (Öffnen/Schließen/Stopp über Pins).
@@ -265,7 +273,7 @@ Pro Quelle einschaltbar – ideal beim Einrichten.
 |---|---|
 | Entität bleibt `unbekannt` | Kein Wertepfad bzw. keine Statusquelle gesetzt – Pfad prüfen, Debug-Modus einschalten |
 | `Failed to open GPIO chip` | Chip-Pfad falsch oder fehlende Rechte; Benutzer in Gruppe `gpio`, Container mit `--device` |
-| `No module named gpiod` | `gpiod`/`libgpiod` im Home-Assistant-Umfeld installieren |
+| `No module named gpiod` | Paketinstallation fehlgeschlagen (z. B. 32-Bit-ARM) – HA-Log prüfen; `gpiod` ggf. manuell installieren |
 | Befehl wird abgelehnt | Shell-Zeichen oder Shell-Programm enthalten – direkten Befehl mit absolutem Pfad verwenden |
 | `HTTP 401` / `403` | Authentifizierung prüfen (Basic/Bearer/API-Key) |
 | `HTTP 404` | URL prüfen; Status-URL überschreibt die Quell-URL |

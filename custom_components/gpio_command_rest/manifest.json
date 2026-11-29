@@ -12,6 +12,9 @@
   "loggers": [
     "custom_components.gpio_command_rest"
   ],
-  "requirements": [],
-  "version": "0.7.3"
+  "requirements": [
+    "gpiod==2.4.1",
+    "pigpio==1.78"
+  ],
+  "version": "0.7.4"
 }
