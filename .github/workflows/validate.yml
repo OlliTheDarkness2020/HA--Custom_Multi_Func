@@ -11,8 +11,11 @@ permissions:
   contents: read
 
 jobs:
+  # The HACS action refuses to run against private repositories, so this job
+  # is skipped until the repository is public.
   hacs:
     name: HACS validation
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
