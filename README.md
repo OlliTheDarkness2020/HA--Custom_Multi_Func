@@ -115,12 +115,10 @@ optional über einen entfernten **pigpio**-Dienst.
 | Impulsdauer | `0` = Pegel halten, `> 0` = Impuls in ms und zurück |
 
 > [!IMPORTANT]
-> Die Python-Pakete `gpiod` und `pigpio` werden von Home Assistant automatisch
-> installiert. Zusätzlich braucht der Prozess Zugriff auf `/dev/gpiochip*`
-> (Benutzer in der Gruppe `gpio`); im Container muss der Chip mit
-> `--device /dev/gpiochip0` durchgereicht werden. Auf 32-Bit-ARM (armv7) stehen
-> keine `gpiod`-Wheels bereit – dort lässt sich die Integration derzeit nicht
-> installieren.
+> Der Home-Assistant-Prozess braucht Zugriff auf `/dev/gpiochip*` (Benutzer in der
+> Gruppe `gpio`); im Container muss der Chip mit `--device /dev/gpiochip0`
+> durchgereicht werden. Die Python-Pakete installiert Home Assistant automatisch.
+> Auf 32-Bit-ARM (armv7) fehlen `gpiod`-Wheels – dort lädt die Integration nicht.
 
 Verfügbare Entitäten: **Binary Sensor** (Eingang lesen), **Switch** (Ausgang
 schalten, optional mit Impuls), **Cover** (Öffnen/Schließen/Stopp über Pins).
