@@ -1,197 +1,376 @@
-# Sicherheitsaudit – GPIO, Command & REST Integration
+# Sicherheitsaudit – GPIO, Command & REST
 
-**Gegenstand:** `custom_components/gpio_command_rest`
-**Stand:** Version `0.7.3`
-**Methode:** manuelle Code-Review, Datenflussanalyse (Config-Entry → Coordinator → Entity/Attribut),
-gezielte Negativtests, Abgleich mit den Home-Assistant-APIs (`async_get_clientsession`,
-`runtime_data`, OptionsFlow). Testbasis: 4 Stub-Suiten mit 241 Checks (kein echtes HA in der
-Testumgebung verfügbar, siehe Abschnitt *Grenzen*).
+| | |
+|---|---|
+| **Integration** | `gpio_command_rest` 0.7.3 |
+| **Code-Stand** | Commit `709f442`, 29.11.2026 |
+| **Prüfgegenstand** | 13 Python-Module (2.512 Zeilen), `manifest.json`, CI-Workflow |
+| **Datum** | 29.11.2026 |
+| **Ergebnis** | Keine kritischen Schwachstellen; 2 mittlere, 6 niedrige, 4 informative Befunde |
 
-**Bedrohungsmodell:** Angreifer ist (a) ein Nutzer mit HA-Adminrechten, (b) eine Person mit
-Lesezugriff auf das HA-Dateisystem oder Backups, (c) eine kompromittierte Gegenstelle im Netz,
-(d) ein Angreifer über manipulierte Debug-Ausgaben. Der HA-Kern selbst ist nicht Teil des Modells.
+> [!IMPORTANT]
+> Dieses Audit ersetzt die frühere Fassung vollständig. Es bewertet den aktuellen
+> Code-Stand und die tatsächlich vorhandenen Schutzmechanismen – auch dort, wo die
+> Erwartung an eine Integration über die reale Absicherung hinausgeht.
 
-## Übersicht
+## 1. Kurzfassung
 
-| ID | Schwere | Befund | Status |
+Die Integration führt drei Arten von Aktionen aus: lokale Prozesse (Command),
+HTTP-Anfragen (REST) und GPIO-Zugriffe. Alle drei werden ausschließlich durch
+Konfiguration gesteuert, die ein Home-Assistant-Administrator im Options-Flow
+anlegt. Es gibt keine HTTP-Views, keine Webhooks und keine Dienste, die
+unerprüfte Eingaben von außen annehmen. Die zentrale Sicherheitsgrenze ist
+damit der HA-Administrator – wer sie überwindet, kann ohnehin Befehle auf dem
+Host ausführen.
+
+Die gefundenen Schwächen betreffen weniger die Ausführungslogik als die
+Nachvollziehbarkeit und Datenhygiene: Debug-Attribute können Rohdaten an alle
+angemeldeten Benutzer ausliefern, die Redaktion erkennt gängige
+Geheimnisformate nicht, und die Befehlsprüfung ist eine Zeichen-Blocklist, keine
+Sandbox. Keine dieser Lücken erlaubt einem Benutzer ohne Admin-Rechte, neue
+Befehle oder URLs anzulegen.
+
+| ID | Befund | Schweregrad | Status |
 |---|---|---|---|
-| S-01 | **Kritisch (by design)** | Command-Backend führt beliebige Programme mit HA-Prozessrechten aus | dokumentieren |
-| S-02 | **Hoch** | Secrets im Klartext im Config-Entry und in den Options | offen |
-| S-03 | Mittel | Debug-Redaction ist Heuristik: Over- und Under-Redaction | offen |
-| S-04 | Mittel | `verify_ssl=False` zulässig | offen (bewusst) |
-| S-05 | Mittel | Command-Denylist bricht legitime Befehle, keine Allowlist | offen |
-| S-06 | Niedrig | Timeout killt nur den direkten Prozess, keine Prozessgruppe | offen |
-| S-07 | Niedrig | Fehler-/Debug-Attribute können interne URLs und Rohdaten zeigen | offen |
-| S-08 | Niedrig | GPIO-Pin-Validierung inkonsistent (`0` nur beim Stop-Pin als „unset“) | offen |
-| S-09 | Niedrig | CI-Actions nicht auf SHA gepinnt | offen |
-| S-10 | Info | Freie URLs (SSRF/HTTP) – admin-konfiguriert, bewusst | akzeptiert |
-| S-11 | Info | Keine `!secret`-Unterstützung, kein Secret-Speicher | dokumentieren |
-| S-12 | Info | Toter Code (`_optional_int`, `ATTR_LAST_UPDATE`) | offen |
+| S-01 | Debug-Rohdaten für alle Entitätsbetrachter sichtbar | Mittel | Offen |
+| S-02 | Redaktion übersieht URL-Zugangsdaten, `Bearer`-Werte und API-Keys im Freitext | Mittel | Offen |
+| S-03 | Befehlsfilter ist per Shell- und Interpreter-Aufruf umgehbar | Niedrig | Akzeptiert (dokumentiert) |
+| S-04 | Geheimnisse auf der Kommandozeile (Debug-Log, `ps`) | Niedrig | Offen |
+| S-05 | Zugangsdaten im Klartext in `.storage`; Formular zeigt gespeicherte Werte | Niedrig | Offen |
+| S-06 | `verify_ssl: false` ohne Warnung | Niedrig | Offen |
+| S-07 | Remote-pigpio unverschlüsselt und unauthentifiziert | Niedrig | Akzeptiert (dokumentiert) |
+| S-08 | Unbegrenzte Antwort- und Ausgabegrößen | Niedrig | Offen |
+| S-09 | SSRF ist administrativ by Design | Info | Akzeptiert |
+| S-10 | Dienstaufrufe lösen konfigurierte Aktionen aus | Info | Akzeptiert |
+| S-11 | CI-Actions nicht auf Commit-SHAs gepinnt | Info | Empfehlung |
+| S-12 | Manuelle Installation ohne Signatur/Update-Kanal | Info | Akzeptiert |
 
-## Befunde
+## 2. Bedrohungsmodell
 
-### S-01 · Kritisch (by design): Command-Backend = Codeausführung mit HA-Rechten
+### 2.1 Vertrauensgrenzen
 
-`helpers.py` startet über `asyncio.create_subprocess_exec` ein beliebiges Programm. Es gibt
-**kein `shell=True`** (gut), aber der Prozess erbt Umgebung und Rechte des HA-Prozesses:
-`SUPERVISOR_TOKEN`, `/config/.storage/` (inklusive der Daten aller anderen Integrationen und
-`secrets.yaml`), gegebenenfalls den Docker-Socket. Wer eine Command-Entity konfigurieren darf,
-hat damit faktisch Add-on-/Host-Rechte.
+| Akteur | Rechte | Relevanz |
+|---|---|---|
+| HA-Administrator | Options-Flow, Integration neu laden, Befehle/URLs/GPIO-Pins definieren | Vollständige Kontrolle über ausgeführte Befehle – entspricht Codeausführung auf dem Host |
+| Angemeldeter HA-Benutzer (nicht Admin) | Zustände lesen, Dienste der Entitäten aufrufen | Kann vorhandene Aktionen auslösen und Debug-Attribute lesen |
+| Netzwerk | HTTP-Ziele, pigpiod-Port | MITM bei deaktivierter TLS-Prüfung; Klartext bei pigpio |
+| REST-Ziel / Gerät | Liefert Antworten und Header | Kann Speicher füllen, Fehlermeldungen mit Geheimnissen zurückgeben |
+| Backup / Config-Import | Enthält Befehle und Zugangsdaten | Eingeschleuste Befehle werden beim Wiederherstellen ausgeführt |
+| Host / Container | root im HA-Core-Container | Befehle erben diese Rechte, inklusive Gerätezugriff |
 
-**Bewertung:** Für diese Integrationsklasse unvermeidbar, muss aber klar dokumentiert sein.
-**Empfehlung:** Warnhinweis in README und `strings.json` („Commands laufen mit HA-Rechten; nur
-vertrauenswürdige Befehle eintragen“), optional ein Schalter zum Aktivieren des Command-Backends
-und ein restriktiver Ausführungspfad (`/usr/bin`, `/usr/local/bin`).
+### 2.2 Außerhalb des Geltungsbereichs
 
-### S-02 · Hoch: Secrets im Klartext
+- Home-Assistant-Core, Betriebssystem, Container-Isolation und Netzwerk-Firewall
+- TLS-Implementierung, Zertifikatsprüfung durch `aiohttp`/`ssl`
+- `pigpiod` selbst sowie physische Zugriffe auf GPIO-Pins und Verkabelung
+- Verfügbarkeits- und Funktionstests (separat geprüft)
 
-`password`, `bearer_token`, `api_key_value` und `headers` (inklusive `Authorization`/`Cookie`)
-werden unverschlüsselt in `.storage/core.config_entries` gespeichert – sowohl in `data` als auch
-in `options`. Jeder mit Lesezugriff auf Backups, Snapshots oder das Dateisystem liest sie im
-Klartext. HA unterstützt `!secret` nur in YAML; der Flow bietet keine Secret-Referenzen, und die
-Integration dokumentiert diese Einschränkung nicht.
+## 3. Prüfmethode
 
-**Empfehlung:** im README explizit benennen (Secrets liegen im Klartext in HA-Backups), optional
-der Hinweis, statt eines Passworts einen kurzlebigen API-Key zu verwenden. Kein Logging von
-`entry.data`/`entry.options` (aktuell auch nicht vorhanden – gut).
+1. **Vollständige manuelle Durchsicht** aller 13 Module, des Manifests und des
+   CI-Workflows; Fokus auf Datenfluss von der Konfiguration zu
+   `create_subprocess_exec`, `aiohttp` und der GPIO-Abstraktion.
+2. **Suche nach gefährlichen Primitiven:** `shell=True`, `os.system`, `eval`,
+   `exec`, `pickle`, `yaml.load`, Registrierung von Views/Diensten – keine Treffer.
+3. **Nachstellung der Filter und der Redaktion** mit CPython 3.15.2 (lokale
+   Kopie von `helpers.py`/`util.py`, siehe Abschnitt 6).
+4. **Syntaxprüfung** aller Module mit `python -m compileall`.
+5. **CI-Abgleich:** Hassfest erfolgreich auf `709f442`.
 
-### S-03 · Mittel: Redaction ist nur eine Heuristik
+> [!NOTE]
+> Ein Live-Pentest gegen eine laufende HA-Instanz wurde in diesem Durchgang nicht
+> wiederholt. Die frühere Laufzeitprüfung gegen Home Assistant 2026.11.3 bleibt
+> gültig für die unveränderten Code-Pfade, ersetzt aber keine dynamische
+> Schwachstellenanalyse.
 
-`util.py` prüft **Werte** auf die Substrings `token|secret|password|authorization`:
+## 4. Befunde
 
-- **Over-Redaction:** ein Payload-Feld `{"token_type": "Bearer"}` oder ein Log-Text mit
-  „password“ macht den gesamten String zu `***redacted***` – die Diagnose wird unmöglich
-  (in den Tests bestätigt).
-- **Under-Redaction:** `{"session": "...", "x-auth": "...", "key": "..."}` bleibt sichtbar.
-  `redact_debug_value` greift bei Dict-Keys (`api_key`, `cookie`, `credential`), aber Freitext-Bodies
-  werden nur per Substring geprüft. Ein Token ohne diese Wörter im Body landet ungeschwärzt als
-  `raw_stdout`/`raw_response` im Debug-Attribut.
+### S-01 · Debug-Rohdaten für alle Entitätsbetrachter · Mittel
 
-**Empfehlung:** strikt nach Key redigieren (kein Wert-Substring), Marker-Liste erweitern
-(`auth`, `session`, `key`, `x-api-key`); Body-Redaction optional abschalten und im UI-Warntext
-auf „Debug enthält Rohdaten“ hinweisen.
+**Ort:** `entity.py:99–109`, `util.py:59–79`
 
-### S-04 · Mittel: `verify_ssl=False`
+Bei aktivem Debug-Modus werden Rohantwort, `stdout`, `stderr` und Antwort-Header
+als Zustandsattribute veröffentlicht. Die Redaktion arbeitet ausschließlich über
+Schlüsselnamen und eine kurze Markerliste. Ein Antwortkörper mit
+`"note": "api_key=abc"` oder ein Header wie `X-Session-Id` bleibt unverändert.
+Home Assistant kennt keine entitätsgenaue Leserechte: Jeder angemeldete Benutzer
+kann die Attribute über Zustands-API und Entwicklerwerkzeuge auslesen.
 
-`coordinator.py` übergibt `verify_ssl` an `async_get_clientsession`. Korrekt implementiert
-(HA cached Sessions pro `verify_ssl` – geprüft für 2024.6 und 2025.8), aber deaktiviert effektiv
-die TLS-Prüfung inklusive Schutz vor Man-in-the-Middle. Standard ist `True`.
-**Empfehlung:** beibehalten, im UI-Text deutlicher warnen („nur für selbstsignierte Zertifikate
-im LAN“).
+**Auswirkung:** Offenlegung von Sitzungs-IDs, Geräte-Tokens oder personenbezogenen
+Daten gegenüber Benutzern, die keine Admin-Rechte besitzen – nur wenn Debug
+eingeschaltet ist, aber dann dauerhaft und ohne weitere Hürde.
 
-### S-05 · Mittel: Denylist statt Allowlist, bricht legitime Befehle
+**Empfehlung:** Debug-Rohdaten nicht als Zustandsattribute, sondern über einen
+Admin-geschützten Diagnose-Download bereitstellen; alternativ Markerliste
+erweitern, URL-Benutzerinformationen entfernen und im UI ausdrücklich warnen.
 
-`helpers.py` blockiert ``; & | > < ` $ ( ) { }`` sowie CR/LF. Da kein Shell-Interpreter involviert
-ist, handelt es sich um Defense-in-Depth, nicht um die eigentliche Injection-Abwehr. Nebenwirkung:
-Windows-Pfade (`C:\Program Files (x86)\...`) und Klammern sind nicht ausführbar, `shlex(posix=True)`
-zerlegt Backslashes. Nutzer weichen dann erfahrungsgemäß auf Wrapper-Skripte aus – schlecht für
-die Nachvollziehbarkeit.
+**Status:** Offen
 
-**Empfehlung:** Allowlist konfigurierbarer Executables (Pfadliste), Denylist nur als Zusatz;
-plattformspezifisches Splitting (`posix=False` unter Windows) oder Array-Eingabe statt String.
+### S-02 · Redaktion übersieht gängige Geheimnisformate · Mittel
 
-### S-06 · Niedrig: Timeout beendet keine Kindprozesse
+**Ort:** `util.py:59–64`, `entity.py:92–106`, `coordinator.py:446`
 
-`helpers.py` ruft `proc.kill()`; Kindprozesse des gestarteten Programms (zum Beispiel `python` →
-Subprozess) laufen weiter. Bei häufig fehlschlagenden Entities sammeln sich Prozesse.
-**Empfehlung:** Start in eigener Prozessgruppe (`start_new_session=True`) und `os.killpg`.
+`redact_sensitive()` prüft nur die Teilzeichenketten `token`, `secret`,
+`password` und `authorization` und ersetzt dann die **gesamte** Zeichenkette.
+Dadurch bleiben andere Formen sichtbar (nachgestellt, Abschnitt 6):
 
-### S-07 · Niedrig: Fehlertexte in Attributen
+- `https://benutzer:hunter2@example.com/api` – Benutzerinformationen in URLs
+- `Bearer abc123` ohne das Wort `authorization`
+- `api_key=abc123` im Freitext
+- Sitzungs-IDs in Header-Namen, die keinen Marker enthalten
 
-`entity.py` schreibt `last_error` sowie im Debug-Modus `raw_response`, `response_headers`,
-`raw_stdout`/`raw_stderr` in die Entity-Attribute. Diese landen in der HA-Datenbank, in Logs und
-gegebenenfalls in Dashboards oder Screenshots. Enthalten sie interne URLs, Basic-Auth-Header oder
-Payloads, ist das eine Informationsoffenlegung gegenüber allen HA-Nutzern, die die Entity sehen
-dürfen (nicht nur Admins).
+Betroffen sind `last_error` (immer sichtbar) sowie `stdout`/`stderr` und
+Rohantworten im Debug-Modus. Umgekehrt werden harmlose Fehlermeldungen, die
+zufällig `token` enthalten, vollständig unkenntlich gemacht und erschweren die
+Fehlersuche.
 
-**Empfehlung:** Debug-Rohdaten nur ins Log (mit Redaction) statt in Attribute; Error-Attribute
-auf den Fehlertyp kürzen.
+**Empfehlung:** `_redact_text()` mit gezielten Mustern implementieren
+(URL-Benutzerinformationen per `urlsplit`, `Bearer <wert>`, `api_key=`,
+`cookie=`, `session=`), Einzelfall-Ersetzung statt Totalschwärzung, dazu
+Unit-Tests mit den Beispielen aus Abschnitt 6.
 
-### S-08 · Niedrig: GPIO-Pin-Validierung inkonsistent
+**Status:** Offen
 
-`config_flow.py` behandelt nur `gpio_cover_stop_pin` mit `0` als „nicht gesetzt“; `gpio_pin`,
-`gpio_cover_open_pin` und `gpio_cover_close_pin` akzeptieren `0`. Das Backend lehnt ungültige Pins
-zur Laufzeit ab (`ValueError` → `last_error`), der Flow validiert aber nicht gegen den Chip-Bereich.
-**Empfehlung:** einheitliche Regel für `0` plus Bereichsprüfung.
+### S-03 · Befehlsfilter ist keine Sandbox · Niedrig
 
-### S-09 · Niedrig: CI-Supply-Chain
+**Ort:** `helpers.py:17–81`
 
-`.github/workflows/validate.yml` nutzt `actions/checkout@v4`, `hacs/action@main` und
-`home-assistant/actions/hassfest@master` – Tags/Branches, keine SHA-Pins. Ein kompromittiertes
-Upstream-Repository (oder ein verschobener Tag) kann den Workflow beeinflussen. Die
-`permissions` sind korrekt minimal (`contents: read`). **Empfehlung:** SHAs pinnen (Dependabot
-aktualisiert).
+`validate_safe_command()` verbietet Shell-Metazeichen (Semikolon, `&`, `|`, `>`,
+`<`, Backtick, `$`), Zeilenumbrüche und Klammern und blockiert einige Shell-Namen. Das verhindert naive Injektion
+in einem Shell-Kontext, ist aber keine Ausführungsgrenze: direkte Aufrufe von
+`/bin/sh`, `env sh`, `busybox sh`, `python3 -c`, `rm` oder `sudo` werden
+akzeptiert, weil der Filter nur das erste Argument gegen eine kurze Liste prüft.
 
-### S-10 bis S-12 · Info
+**Auswirkung:** Wer den Options-Flow bearbeiten kann, führt ohnehin beliebigen
+Code mit den Rechten des HA-Core-Containers aus (in HAOS: root, inklusive
+Gerätezugriff). Das ist by Design, wird aber durch die Formulierung
+„safe command“ und „Shell operators are blocked for safety“ leicht
+überinterpretiert. Zusätzliches Risiko: eingespielte Backups oder manipulierte
+Konfigurationen enthalten Befehle und werden beim Wiederherstellen ausgeführt.
 
-- **S-10:** URLs sind frei wählbar (http/https, internes Netz, HTTP ohne TLS). Bewusst und
-  admin-konfiguriert; `aiohttp` unterstützt kein `file://`, daher kein lokaler Dateizugriff.
-- **S-11:** `!secret` wird nicht unterstützt; Secrets müssen im Flow eingegeben werden (siehe S-02).
-- **S-12:** `_optional_int` (`config_flow.py`) und `ATTR_LAST_UPDATE` (`const.py`) sind ungenutzt –
-  kein Sicherheitsrisiko, aber irreführend (`last_update` wird nie gesetzt, `EntityResult.timestamp`
-  bleibt `None`).
+**Empfehlung:** Formulierung auf „keine Shell, keine Sandbox“ korrigieren;
+optional eine Positivliste zulässiger Programme einführen; `sudo` und
+Interpreter nur bewusst erlauben; Backups wie Zugangsdaten behandeln.
 
-## Positive Feststellungen
+**Status:** Akzeptiert (dokumentiert)
 
-- **Keine Shell:** `create_subprocess_exec` ohne `shell=True`, kein `eval`/`exec`, kein dynamischer
-  Import, keine Pickles.
-- **Kein Netzwerk-Listener:** Die Integration öffnet keinen Port; angreifbar nur über HA-UI und
-  Config-Entry.
-- **TLS standardmäßig aktiv**, `verify_ssl` explizit pro Entry.
-- **Keine Secret-Logs:** `_LOGGER.debug` loggt weder `entry.data` noch Passwörter; das
-  Kommando-Log zeigt nur die Argumente (kann Secrets in Argumenten enthalten – Randfall).
-- **Header-Redaction nach Key** funktioniert (`Authorization`, `cookie`, `api_key`, `credential`).
-- **HA-APIs korrekt:** `runtime_data`, `ConfigEntryNotReady`, `async_config_entry_first_refresh`,
-  `async_on_unload`, Session-Cache pro `verify_ssl`.
-- **Fehlerbehandlung:** REST-/Command-/GPIO-Fehler werden zu `EntityResult(ok=False)`, ein kaputter
-  Endpunkt reißt nicht den gesamten Coordinator mit.
-- **Repo privat**, keine Secrets oder Testartefakte im Git-Verlauf, `.gitignore` deckt Caches und
-  virtuelle Umgebungen ab.
+### S-04 · Geheimnisse auf der Kommandozeile · Niedrig
 
-## Grenzen dieses Audits
+**Ort:** `helpers.py:87`, `helpers.py:90–94`
 
-- Kein echtes Home Assistant, `aiohttp`, `voluptuous` oder `gpiod` in der Testumgebung verfügbar →
-  die Tests laufen gegen Stubs. Flow- und Entity-Verhalten ist damit logisch, nicht im
-  HA-Runtime verifiziert. Empfehlung: einmaliger Smoke-Test aller drei Entry-Typen in einer echten
-  HA-Instanz (Testcontainer).
-- `asyncio.create_subprocess_exec` mit Pipes ist in der Sandbox nicht ausführbar → Subprozess-Pfade
-  wurden über einen Fake-Transport getestet, nicht real.
-- Kein dynamisches Testen (Fuzzing) der REST-Parser; `parse_headers`/JSON-Handling wurden gezielt,
-  aber nicht erschöpfend geprüft.
-- GPIO-Hardware (gpiod/pigpio) nur gegen Fakes; reale Pin- und Timing-Semantik ungeprüft.
+Der Debug-Logger schreibt die vollständige Argumentliste. Zugleich sind
+Argumente über `ps` und `/proc/<pid>/cmdline` für andere Prozesse im Container
+sichtbar. Wer ein Token als `curl -H "Authorization: Bearer …"` übergibt,
+verbreitet es auf beiden Wegen.
 
-## Fazit
+**Empfehlung:** Argumente nicht mehr loggen (oder redigiert); Geheimnisse über
+eine Datei mit `0600`, Umgebungsvariablen oder `stdin` übergeben; im README
+entsprechend warnen.
 
-Die Integration ist handwerklich solide und hat keine klassischen Injection-Lücken (keine Shell,
-kein `eval`, kein offener Port). Das strukturelle Risiko liegt in der Natur der Sache:
-Command-Entities sind Codeausführung mit HA-Rechten (S-01), Secrets liegen im Klartext (S-02), und
-die Debug-Ausgabe ist nur heuristisch geschützt (S-03). Diese drei Punkte sollten vor einer
-breiteren Veröffentlichung dokumentiert (S-01/S-02) beziehungsweise verbessert (S-03) werden; die
-übrigen Befunde sind Härtung.
-## Nachtrag: Live-Verifikation gegen HA 2026.11.3
+**Status:** Offen
 
-Zusätzlich gegen die echte Laufzeit geprüft: Wegwerf-Container aus demselben Image wie die
-laufende Instanz (`ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.11.3`, Python
-3.14.10, aiohttp 3.14.5, voluptuous 0.13.0 mit HA-`probatio`-Shim; Host: Raspberry Pi 4, gpiod
-2.2.0, Container-gpiod 2.6.0). Die laufende HA-Instanz und `/config` blieben unverändert, es
-wurde kein Container der Live-Instanz angefasst.
+### S-05 · Zugangsdaten im Klartext und im Formular · Niedrig
 
-- **110/110 Runtime-Checks im HA-Image:** Imports, Manifest/HACS, Übersetzungen (en/de deckungsgleich
-  mit `strings.json`), echte voluptuous-Schemas (User-Step, 3 Verbindungs- und 15
-  Entity-Kombinationen), echte `ConfigEntry`-Objekte, `async_setup_entry`/`async_unload_entry`
-  inklusive Plattform-Forwarding und Update-Listener, Entity-Attribute und Redaction, REST-Polling
-  und -Aktionen gegen einen echten lokalen aiohttp-Server (Basic-Auth, Header-Merge, Templates,
-  404/500, Timeout, Debug-Sperre) sowie das Kommando-Backend über echte Subprozesse (Exit 0/1,
-  Shell-Blocklist, Timeout, fehlendes Binary).
-- **13/13 GPIO-Checks auf dem Host**, ausschließlich lesend auf einer freien, unbenutzten Leitung:
-  Chip öffnen, Chip-Info lesen, Eingang konfigurieren und lesen, Fehlerfälle, Factory,
-  Remote-pigpio-Fehlerbild. Es wurde kein Ausgang geschrieben und kein Pin umgeschaltet.
-- **GPIO-Backend zusätzlich im Container** mit `--device /dev/gpiochip0` real geprüft (Python 3.14,
-  gpiod 2.6.0): Setup, Konfiguration als Eingang, Lesen, Fehlerfall, sauberes Release.
-- Beim Live-Test behoben: (1) REST-Timeouts lieferten eine leere Fehlermeldung, weil
-  `str(asyncio.TimeoutError())` leer ist – jetzt `Request timed out after Ns`; (2) der Coordinator
-  erhält das `config_entry` explizit (HA 2026.11 verlangt das für `async_config_entry_first_refresh`,
-  sonst `ConfigEntryError`; bisher griff nur der ContextVar-Fallback).
-- Damit sind die früheren Grenzen („nur Stubs“) für REST, Kommandos, Flows, Entities und GPIO
-  aufgehoben. Offen bleiben Langzeit-/Lasttests (z. B. mehrtägiges Polling) und das Verhalten
-  realer Endgeräte an den Pins.
+**Ort:** `config_flow.py:396–405`, Speicherung in `core.config_entries`
+
+Passwort, Bearer-Token und API-Key liegen unverschlüsselt in der
+Konfigurationsdatei von Home Assistant. Beim Öffnen von „Verbindung bearbeiten“
+werden die gespeicherten Werte als Formular-Defaults vorbelegt (Eingabefelder
+maskiert, der Wert aber im Request enthalten). Das ist bei
+UI-konfigurierten Integrationen üblich, erhöht jedoch die Angriffsfläche von
+Backups, Support-Screenshots und Browser-Verlauf.
+
+**Empfehlung:** Geheimnisfelder leer lassen und nur bei Eingabe überschreiben
+(„leer = unverändert“); im README auf Backup-Hygiene und minimal berechtigte
+Tokens hinweisen.
+
+**Status:** Offen
+
+### S-06 · `verify_ssl: false` ohne Warnung · Niedrig
+
+**Ort:** `coordinator.py:288–289`, `coordinator.py:500–501`, `config_flow.py:384`
+
+Die Option deaktiviert die Zertifikatsprüfung für alle Anfragen der
+Konfiguration. Es gibt keinen Hinweis auf die Folge (MITM, gefälschte
+Antworten) und keine Möglichkeit, ein eigenes CA-Zertifikat zu hinterlegen.
+
+**Empfehlung:** Warntext im Formular, Standard `true` beibehalten, perspektivisch
+eigenes CA-Bundle oder Fingerprint-Pinning anbieten.
+
+**Status:** Offen
+
+### S-07 · Remote-pigpio ohne Transportverschlüsselung · Niedrig
+
+**Ort:** `gpio_backend.py:262–344`
+
+Das pigpio-Protokoll bietet weder TLS noch Authentifizierung. Wer den Port
+(Standard 8888) erreicht, kann Pins lesen und schreiben. Die Integration
+verbindet sich unverschlüsselt zu `gpio_host:gpio_port`.
+
+**Empfehlung:** Nur `localhost` oder ein dediziertes, per Firewall getrenntes
+Netz verwenden; niemals ins Internet veröffentlichen; im README als
+Vertrauensgrenze benennen.
+
+**Status:** Akzeptiert (dokumentiert)
+
+### S-08 · Unbegrenzte Antwort- und Ausgabegrößen · Niedrig
+
+**Ort:** `coordinator.py:321–322`, `helpers.py:102–111`
+
+`resp.text()` liest den vollständigen Antwortkörper, `proc.communicate()`
+sammelt die komplette Standardausgabe. Ein kompromittiertes REST-Ziel oder ein
+fehlgeleiteter Befehl kann damit den Speicher des HA-Prozesses füllen und einen
+Neustart erzwingen.
+
+**Empfehlung:** Größenlimit (z. B. 1 MiB) beim Lesen, Abbruch mit klarer
+Fehlermeldung und Kürzung der Debug-Ausgabe.
+
+**Status:** Offen
+
+### S-09 · SSRF ist administrativ by Design · Info
+
+**Ort:** `coordinator.py:456–536`
+
+REST-Ziele sind frei wählbar, einschließlich interner Adressen und
+Metadaten-Endpunkten. Da nur Administratoren URLs anlegen und keine
+benutzergesteuerten URLs verarbeitet werden, ist das kein eigenständiger
+Angriffsvektor – wohl aber ein mächtiges Werkzeug für einen kompromittierten
+Admin-Account.
+
+**Empfehlung:** Im README als bewusste Funktion dokumentieren; bei Bedarf
+Zielhosts per Firewall/Netzsegment begrenzen.
+
+**Status:** Akzeptiert
+
+### S-10 · Dienstaufrufe lösen konfigurierte Aktionen aus · Info
+
+**Ort:** `switch.py`, `button.py`, `cover.py`
+
+Jeder Benutzer, der die Entität bedienen darf, kann `switch.turn_on`,
+`button.press` oder Cover-Aktionen auslösen – und damit Befehle, HTTP-Aufrufe
+oder GPIO-Schaltungen. Das entspricht dem HA-Berechtigungsmodell, sollte aber
+beim Teilen eines Dashboards bedacht werden.
+
+**Empfehlung:** Benutzerkonten und Dashboard-Freigaben restriktiv halten;
+Debug-Modus beim Testen aktiv lassen.
+
+**Status:** Akzeptiert
+
+### S-11 · CI-Actions nicht auf Commit-SHAs gepinnt · Info
+
+**Ort:** `.github/workflows/validate.yml:22–34`
+
+`actions/checkout@v4`, `hacs/action@main` und
+`home-assistant/actions/hassfest@master` verweisen auf bewegliche Referenzen.
+Ein kompromittiertes Upstream-Tag oder ein Force-Push auf `main`/`master`
+könnte den Workflow beeinflussen.
+
+**Empfehlung:** Auf vollständige Commit-SHAs pinnen und Aktualisierungen über
+Dependabot/Renovate steuern.
+
+**Status:** Empfehlung
+
+### S-12 · Manuelle Installation ohne Signatur · Info
+
+**Ort:** `README.md` (Installation), `manifest.json`
+
+Die Installation erfolgt durch Kopieren des Ordners; es gibt keine Signatur,
+keine Prüfsumme und keinen automatischen Update-Kanal. Solange das Repository
+privat ist, ist auch der Marketplace-Weg nicht verfügbar.
+
+**Empfehlung:** Releases mit Prüfsummen veröffentlichen, Commit-Hash im README
+nennen, Updates bewusst einspielen.
+
+**Status:** Akzeptiert
+
+## 5. Bestätigte Schutzmaßnahmen
+
+- **Keine Shell:** `create_subprocess_exec` mit Argumentliste
+  (`helpers.py:90–94`); kein `shell=True`, kein `os.system`.
+- **Zentrale Aktionssperre im Debug-Modus:** `coordinator.py:389–394` blockiert
+  alle Schreibaktionen, bevor ein Backend aufgerufen wird.
+- **Keine dynamische Codeausführung:** kein `eval`, `exec`, `pickle` oder
+  `yaml.load`; Wertepfade werden über einen eigenen Tokenizer aufgelöst
+  (`helpers.py:130–208`) und nur für Dict-/Listen-Zugriffe verwendet.
+- **Keine externen Laufzeitabhängigkeiten:** `requirements: []` im Manifest;
+  nur HA-Bordmittel und `aiohttp`.
+- **Keine eigenen HTTP-Endpunkte, Views oder Dienste:** Angriffsfläche reduziert
+  auf den Options-Flow (Admin) und Entitätsaktionen (HA-Auth).
+- **Begrenzte Eingaben:** Intervall 5–86.400 s, Timeout 1–60 s, Pins 0–1.024,
+  Puls 0–10.000 ms, Cover-Puls 50–10.000 ms, pigpio-Port 1–65.535
+  (`config_flow.py`).
+- **Aufräumen:** Beim Entladen werden GPIO-Leitungen freigegeben
+  (`__init__.py:142–154`, `gpio_backend.py:93–109`).
+- **Eindeutige IDs:** zufällige `uuid4`-Hex-Werte für Entitäten und
+  Konfigurationseinträge (`config_flow.py:208`, `config_flow.py:520`).
+- **Keine Standard-Logausgabe von Geheimnissen:** Auth-Header werden nicht
+  geloggt; die Argumentliste erscheint nur bei Debug-Logging (siehe S-04).
+
+## 6. Nachweise
+
+Lokale Nachstellung mit CPython 3.15.2 gegen eine Kopie von
+`helpers.py`/`util.py` (Auszug):
+
+```text
+== command validation
+ALLOW  /bin/sh -c id
+ALLOW  env sh -c id
+ALLOW  busybox sh -c id
+ALLOW  python3 -c "import os"
+ALLOW  rm -rf --no-preserve-root /
+ALLOW  sudo systemctl restart home-assistant
+BLOCK  echo hi; id              (forbidden shell pattern)
+BLOCK  echo $(id)               (forbidden shell pattern)
+BLOCK  echo `id`                (forbidden shell pattern)
+BLOCK  sh -c id                 (shell executable)
+
+== redaction
+'https://user:hunter2@example.com/api' -> unchanged
+'Authorization: Bearer abc123'         -> ***redacted***
+'Bearer abc123'                        -> unchanged
+'api_key=abc123'                       -> unchanged
+'password=abc123'                      -> ***redacted***
+{'Authorization': ..., 'X-Api-Key': ..., 'Cookie': ...} -> redacted
+{'url': 'https://user:hunter2@example.com/x'} -> unchanged
+```
+
+Syntaxprüfung:
+
+```text
+python -m compileall -q custom_components/gpio_command_rest
+compile exit=0
+```
+
+CI: Hassfest erfolgreich auf Commit `709f442`; der HACS-Job ist für private
+Repositories übersprungen.
+
+## 7. Restrisiken
+
+- Ein kompromittierter HA-Admin-Account bedeutet Codeausführung auf dem Host –
+  unabhängig von diesem Audit.
+- Debug-Modus bleibt eine bewusste Datenfreigabe; er sollte nach der
+  Fehlersuche abgeschaltet werden.
+- GPIO- und pigpio-Zugriffe umgehen die HA-Authentifizierung auf Hardware-Ebene.
+- Backups enthalten Klartext-Zugangsdaten und ausführbare Befehle.
+- Keine unabhängige Krypto- oder Penetrationsprüfung; dieses Audit ist eine
+  Code- und Konfigurationsprüfung.
+
+## 8. Empfehlungen (priorisiert)
+
+| Priorität | Maßnahme | Befund |
+|---|---|---|
+| P1 | Redaktion um URL-Benutzerinformationen, `Bearer`-Werte und API-Keys im Freitext erweitern | S-02 |
+| P1 | Debug-Rohdaten nur noch Admin-geschützt (Diagnose) oder deutlich restriktiver | S-01 |
+| P2 | Geheimnisfelder im Options-Flow leer lassen („leer = unverändert“) | S-05 |
+| P2 | Größenlimits für HTTP-Antworten und Befehlsausgaben | S-08 |
+| P2 | Warnung bei `verify_ssl: false`, Standard `true` belassen | S-06 |
+| P3 | Formulierung „safe command“ durch „keine Shell, keine Sandbox“ ersetzen | S-03 |
+| P3 | Argumente nicht loggen; Geheimnisse über Datei/`stdin` übergeben | S-04 |
+| P3 | CI-Actions auf Commit-SHAs pinnen | S-11 |
+| P3 | pigpio-Hinweis (nur lokal/Firewall) im README | S-07 |
+
+## 9. Änderungshistorie
+
+| Datum | Änderung |
+|---|---|
+| 29.11.2026 | Vollständig neu erstellt; Vorgängerfassung gelöscht. Geprüfter Code-Stand: `709f442`. |
