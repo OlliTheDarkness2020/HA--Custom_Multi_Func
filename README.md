@@ -8,7 +8,7 @@ eingerichtet komplett über die Oberfläche, ohne YAML.**
 <p>
   <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-2024.6%2B-41BDF5?logo=homeassistant&logoColor=white">
   <img alt="Version" src="https://img.shields.io/badge/version-0.7.3-blue">
-  <img alt="Marketplace" src="https://img.shields.io/badge/Marketplace-Custom-41BDF5?logo=homeassistant&logoColor=white">
+  <img alt="Manuelle Installation" src="https://img.shields.io/badge/Installation-manuell-41BDF5?logo=homeassistant&logoColor=white">
   <img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-MIT-green">
 </p>
 
@@ -39,24 +39,14 @@ pro Quelle einstellbar.
 
 ## Installation
 
-**Über den Marketplace** (Home Assistant 2026.11+)
-
-1. **Einstellungen → Marketplace** öffnen.
-2. Oben rechts **Add from link** wählen und diese GitHub-URL eintragen:
-   `https://github.com/OlliTheDarkness2020/HA--Custom_Multi_Func`
-3. **Add** bestätigen. Beim ersten Mal fragt der Marketplace nach einer
-   GitHub-Verbindung (Anmeldung über GitHub, kein Passwort in Home Assistant).
-4. **GPIO, Command & REST** auswählen, installieren und Home Assistant neu starten.
-
-**Manuell**
-
 1. Ordner `custom_components/gpio_command_rest` nach `<config>/custom_components/` kopieren.
 2. Home Assistant neu starten.
 
 > [!NOTE]
-> Benötigt Home Assistant **2024.6** oder neuer. Den Marketplace gibt es ab
-> **2026.11**; ältere Versionen installieren manuell. Eigene Repositories im
-> Marketplace müssen **öffentlich** auf GitHub liegen.
+> Benötigt Home Assistant **2024.6** oder neuer. Für Integrationen gibt es keinen
+> Store und keinen Installer – die Dateien werden direkt in den
+> Konfigurationsordner kopiert. Danach erscheint die Integration unter
+> **Einstellungen → Geräte & Dienste → Integration hinzufügen**.
 
 ---
 
@@ -309,10 +299,9 @@ MIT – siehe [LICENSE](LICENSE).
 One integration, three sources: **GPIO**, **Command**, **REST** – fully configured in
 the UI, no YAML.
 
-**Install:** Home Assistant 2026.11+ → **Settings → Marketplace** → **Add from link**
-→ paste this repository URL → install → restart. Custom repositories must be public
-on GitHub. On older versions, copy `custom_components/gpio_command_rest` into
-`<config>/custom_components/` and restart. Requires Home Assistant 2024.6+.
+**Install:** copy `custom_components/gpio_command_rest` into
+`<config>/custom_components/` and restart. There is no store for integrations.
+Requires Home Assistant 2024.6+.
 
 **Use:** Add the integration, pick a source type, then open it → **Configure** →
 **Add entity**. Each entity has its own value path, commands or URLs.
