@@ -39,6 +39,8 @@ pro Quelle einstellbar.
 
 ## Installation
 
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=OlliTheDarkness2020&repository=HA--Custom_Multi_Func&category=integration)
+
 **Über den Marketplace** (Home Assistant 2026.11+)
 
 1. **Einstellungen → Marketplace** öffnen.

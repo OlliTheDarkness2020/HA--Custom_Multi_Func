@@ -258,10 +258,10 @@ Debug-Modus beim Testen aktiv lassen.
 
 ### S-11 · CI-Actions nicht auf Commit-SHAs gepinnt · Info
 
-**Ort:** `.github/workflows/validate.yml:22–34`
+**Ort:** `.github/workflows/validate.yml`
 
-`actions/checkout@v4`, `hacs/action@main` und
-`home-assistant/actions/hassfest@master` verweisen auf bewegliche Referenzen.
+`actions/checkout@v4` und `home-assistant/actions/hassfest@master` verweisen auf
+bewegliche Referenzen.
 Ein kompromittiertes Upstream-Tag oder ein Force-Push auf `main`/`master`
 könnte den Workflow beeinflussen.
 
@@ -274,9 +274,9 @@ Dependabot/Renovate steuern.
 
 **Ort:** `README.md` (Installation), `manifest.json`
 
-Die Installation erfolgt durch Kopieren des Ordners; es gibt keine Signatur,
-keine Prüfsumme und keinen automatischen Update-Kanal. Solange das Repository
-privat ist, ist auch der Marketplace-Weg nicht verfügbar.
+Das Repository ist öffentlich, daher stehen sowohl der Marketplace (ab 2026.11)
+als auch die manuelle Installation zur Verfügung. Es gibt keine Signatur und
+keine Prüfsumme; Updates werden manuell oder über den Marketplace eingespielt.
 
 **Empfehlung:** Releases mit Prüfsummen veröffentlichen, Commit-Hash im README
 nennen, Updates bewusst einspielen.
@@ -341,8 +341,7 @@ python -m compileall -q custom_components/gpio_command_rest
 compile exit=0
 ```
 
-CI: Hassfest erfolgreich auf Commit `709f442`; der HACS-Job ist für private
-Repositories übersprungen.
+CI: Hassfest zuletzt erfolgreich (Commit `709f442`).
 
 ## 7. Restrisiken
 
