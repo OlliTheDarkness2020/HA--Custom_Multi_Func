@@ -54,9 +54,14 @@ pro Quelle einstellbar.
 2. Home Assistant neu starten.
 
 > [!NOTE]
-> Benötigt Home Assistant **2024.6** oder neuer. Den Marketplace gibt es ab
-> **2026.11**; ältere Versionen installieren manuell. Eigene Repositories im
-> Marketplace müssen **öffentlich** auf GitHub liegen.
+> **HACS gibt es nicht mehr:** Seit Home Assistant **2026.11** ist der
+> Marketplace fester Bestandteil (Einstellungen → Marketplace) – nichts extra
+> installieren. Der Marketplace installiert Integrationen, keine Apps; Apps
+> (früher Add-ons) sind eigenständige Programme neben Home Assistant.
+>
+> Benötigt Home Assistant **2024.6** oder neuer; ältere Versionen installieren
+> manuell. Eigene Repositories müssen **öffentlich** auf GitHub liegen und eine
+> `hacs.json` enthalten.
 
 ---
 
@@ -311,7 +316,9 @@ the UI, no YAML.
 
 **Install:** Home Assistant 2026.11+ → **Settings → Marketplace** → **Add from link**
 → paste this repository URL → install → restart. Custom repositories must be public
-on GitHub. On older versions, copy `custom_components/gpio_command_rest` into
+on GitHub and include a `hacs.json`. HACS no longer exists; the Marketplace replaces
+it, and it installs integrations, not apps (apps are separate programs). On older
+versions, copy `custom_components/gpio_command_rest` into
 `<config>/custom_components/` and restart. Requires Home Assistant 2024.6+.
 
 **Use:** Add the integration, pick a source type, then open it → **Configure** →
