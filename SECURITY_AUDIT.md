@@ -260,8 +260,8 @@ Debug-Modus beim Testen aktiv lassen.
 
 **Ort:** `.github/workflows/validate.yml`
 
-`actions/checkout@v4` und `home-assistant/actions/hassfest@master` verweisen auf
-bewegliche Referenzen.
+`actions/checkout@v4`, `hacs/action@main` und
+`home-assistant/actions/hassfest@master` verweisen auf bewegliche Referenzen.
 Ein kompromittiertes Upstream-Tag oder ein Force-Push auf `main`/`master`
 könnte den Workflow beeinflussen.
 
@@ -341,7 +341,7 @@ python -m compileall -q custom_components/gpio_command_rest
 compile exit=0
 ```
 
-CI: Hassfest zuletzt erfolgreich (Commit `709f442`).
+CI: Hassfest und HACS-Validierung erfolgreich (Commit `709f442`).
 
 ## 7. Restrisiken
 
