@@ -7,7 +7,7 @@ eingerichtet komplett über die Oberfläche, ohne YAML.**
 
 <p>
   <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-2024.6%2B-41BDF5?logo=homeassistant&logoColor=white">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.7.3-blue">
+  <img alt="Version" src="https://img.shields.io/github/v/release/OlliTheDarkness2020/HA--Custom_Multi_Func?label=version&color=blue">
   <img alt="Marketplace" src="https://img.shields.io/badge/Marketplace-Custom-41BDF5?logo=homeassistant&logoColor=white">
   <img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-MIT-green">
 </p>
