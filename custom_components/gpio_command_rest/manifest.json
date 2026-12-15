@@ -16,5 +16,5 @@
     "gpiod==2.4.1",
     "pigpio>=1.78"
   ],
-  "version": "0.7.4"
+  "version": "0.7.5"
 }
